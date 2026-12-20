@@ -71,10 +71,6 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
 .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
 .field input, .field select, .field textarea { width:100%; padding:10px; border:1px solid #475569; border-radius:8px; font-size:15px; background:#0f172a; color:#fff; font-family:inherit; }
 
-.subtabs { display:flex; gap:6px; overflow-x:auto; margin-bottom:10px; }
-.subtabs button { white-space:nowrap; padding:7px 12px; border-radius:20px; border:1px solid var(--border); background:var(--card); color:#cbd5e1; font-size:12px; cursor:pointer; }
-.subtabs button.active { background:#1d4ed8; color:#fff; border-color:#3b82f6; }
-
 .list-item { background:var(--card); border-radius:12px; padding:11px 12px; margin-bottom:7px; cursor:pointer; border:1px solid var(--border); border-left-width:4px; border-left-color:#3b82f6; }
 .list-top { display:flex; justify-content:space-between; gap:8px; }
 .list-title { font-weight:700; font-size:14px; }
@@ -215,7 +211,7 @@ function render() {
   const backBtn = document.getElementById('backBtn');
   const fab = document.getElementById('fab');
   backBtn.style.display = currentView === 'home' ? 'none' : 'inline-block';
-  fab.style.display = (currentView === 'home' || currentView === 'reports' || currentView === 'settings' || currentView === 'payments') ? 'none' : 'flex';
+  fab.style.display = (currentView === 'home' || currentView === 'reports' || currentView === 'settings') ? 'none' : 'flex';
   const app = document.getElementById('app');
   if (currentView === 'home') renderHome(app);
   else if (currentView === 'accounts') renderAccounts(app);
@@ -252,7 +248,7 @@ function renderHome(app) {
       <div class="hero-hint">Нажми, чтобы увидеть все счета и наличные →</div>
       <div class="hero-row">
         <span class="lbl">2. Расходы в ближайшие 30 дней</span>
-        <span class="val warn">${fmt(pay30)}</span>
+        <span class="val warn" data-go="payments" style="cursor:pointer;">${fmt(pay30)} →</span>
       </div>
     </div>
     <div class="tile-big" data-go="warehouse">
@@ -280,16 +276,151 @@ function renderHome(app) {
       <div class="menu-tile" data-go="reports"><span class="ic">📊</span><span class="name">Отчёты</span><span class="desc">прибыль и долги</span></div>
       <div class="menu-tile" data-go="settings"><span class="ic">⚙️</span><span class="name">База</span><span class="desc">экспорт / импорт</span></div>
     </div>`;
-  app.querySelectorAll('[data-go]').forEach(el => el.onclick = () => go(el.dataset.go));
+  app.querySelectorAll('[data-go]').forEach(el => el.onclick = (e) => { e.stopPropagation(); go(el.dataset.go); });
 }
 
-/* Заглушки разделов, чтобы не было белого экрана при клике */
-function renderAccounts(app){ app.innerHTML='<div class="empty">Раздел «Счета ИП» будет на следующем шаге</div>'; }
+/* ================= СЧЕТА ================= */
+function renderAccounts(app) {
+  let html = `<button class="save-btn" id="addAccBtn">+ Добавить счёт</button>`;
+  state.accounts.forEach(a => {
+    html += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+      <div><b>${esc(a.name)}</b></div>
+      <div class="mono" style="font-weight:700;font-size:18px;color:${a.balance<0?'#fca5a5':'#86efac'}">${fmt(a.balance)}</div>
+    </div>`;
+  });
+  html += `<div class="section-title">Операции</div>`;
+  if (!state.accountOps.length) html += `<div class="empty">Операций пока нет. Нажми «+» внизу.</div>`;
+  [...state.accountOps].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(op => {
+    const acc = state.accounts.find(x => x.id === op.accountId);
+    html += `<div class="list-item" data-op="${op.id}" style="border-left-color:${op.amount<0?'#ef4444':'#22c55e'}">
+      <div class="list-top"><span class="list-title">${esc(acc ? acc.name : '?')}</span><span class="list-date">${op.date}</span></div>
+      <div class="list-mid">${esc(op.note||'')}</div>
+      <div class="list-bottom"><span class="list-cat">${op.type === 'income' ? 'Приход' : 'Расход'}</span>
+      <span class="list-sum" style="color:${op.amount<0?'#fca5a5':'#86efac'}">${fmt(op.amount)}</span></div>
+    </div>`;
+  });
+  app.innerHTML = html;
+  app.querySelector('#addAccBtn').onclick = openAddAccount;
+  app.querySelectorAll('[data-op]').forEach(el => el.onclick = () => openOpModal(el.dataset.op));
+  document.getElementById('fab').onclick = openAddOp;
+}
+
+function openAddAccount() {
+  const c = document.getElementById('modalContent');
+  c.innerHTML = `<h2>Новый счёт</h2>
+    <div class="field"><label>Название</label><input id="name" placeholder="Например: Тинькоф ИП"></div>
+    <div class="field"><label>Остаток, ₽</label><input type="number" id="bal" value="0"></div>
+    <button class="save-btn" id="ok">Добавить</button>
+    <button class="cancel-btn" onclick="closeModal()">Отмена</button>`;
+  c.querySelector('#ok').onclick = () => {
+    const name = c.querySelector('#name').value.trim();
+    if (!name) return;
+    state.accounts.push({ id: uid(), name, balance: num(c.querySelector('#bal').value) });
+    saveState(); closeModal(); render();
+  };
+  openModal();
+}
+function openAddOp() {
+  const c = document.getElementById('modalContent');
+  c.innerHTML = `<h2>Операция по счёту</h2>
+    <div class="field"><label>Счёт</label><select id="acc">${state.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Тип</label><select id="type"><option value="income">Приход (+)</option><option value="expense">Расход (−)</option></select></div>
+    <div class="field"><label>Сумма</label><input type="number" id="amount" step="0.01"></div>
+    <div class="field"><label>Дата</label><input type="date" id="date" value="${todayStr()}"></div>
+    <div class="field"><label>Комментарий</label><input id="note"></div>
+    <button class="save-btn" id="ok">Сохранить</button>
+    <button class="cancel-btn" onclick="closeModal()">Отмена</button>`;
+  c.querySelector('#ok').onclick = () => {
+    const accId = c.querySelector('#acc').value;
+    const type = c.querySelector('#type').value;
+    const amt = num(c.querySelector('#amount').value);
+    if (!(amt > 0)) return;
+    const acc = state.accounts.find(a => a.id === accId);
+    if (acc) acc.balance = (acc.balance||0) + (type === 'income' ? amt : -amt);
+    state.accountOps.push({ id: uid(), accountId: accId, type, amount: type==='income'?amt:-amt, date: c.querySelector('#date').value, note: c.querySelector('#note').value.trim() });
+    saveState(); closeModal(); render();
+  };
+  openModal();
+}
+function openOpModal(id) {
+  const op = state.accountOps.find(x => x.id === id); if (!op) return;
+  const c = document.getElementById('modalContent');
+  c.innerHTML = `<h2>Операция</h2>
+    <div class="muted">${op.date} • ${op.type==='income'?'Приход':'Расход'} • ${fmt(op.amount)}</div>
+    <div class="field"><label>Комментарий</label><input id="note" value="${esc(op.note||'')}"></div>
+    <button class="save-btn" id="ok">Сохранить</button>
+    <button class="del-btn" id="del">Удалить</button>
+    <button class="cancel-btn" onclick="closeModal()">Отмена</button>`;
+  c.querySelector('#ok').onclick = () => { op.note = c.querySelector('#note').value.trim(); saveState(); closeModal(); render(); };
+  c.querySelector('#del').onclick = () => {
+    if (!confirm('Удалить операцию?')) return;
+    const acc = state.accounts.find(a => a.id === op.accountId);
+    if (acc) acc.balance = (acc.balance||0) - op.amount;
+    state.accountOps = state.accountOps.filter(x => x.id !== id);
+    saveState(); closeModal(); render();
+  };
+  openModal();
+}
+
+/* ================= ПЛАТЕЖИ ================= */
+function renderPayments(app) {
+  let html = `<div class="empty">Платежи: сайт, реклама, аренда, связь и др.</div>`;
+  if (!state.payments.length) {
+    html += `<div class="empty">Платежей пока нет. Нажми «+».</div>`;
+  } else {
+    const sorted = [...state.payments].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    sorted.forEach(p => {
+      html += `<div class="list-item" data-pay="${p.id}" style="border-left-color:${p.paid?'#22c55e':'#eab308'}">
+        <div class="list-top"><span class="list-title">${esc(p.title)}</span><span class="list-date">${p.date||''}</span></div>
+        <div class="list-mid">${p.paid?'Оплачено':'Ожидает оплаты'}</div>
+        <div class="list-bottom"><span class="list-cat">${esc(p.note||'')}</span><span class="list-sum">${fmt(num(p.amount))}</span></div>
+      </div>`;
+    });
+  }
+  app.innerHTML = html;
+  app.querySelectorAll('[data-pay]').forEach(el => el.onclick = () => openPaymentModal(el.dataset.pay));
+  document.getElementById('fab').onclick = () => openPaymentModal(null);
+}
+
+function openPaymentModal(id) {
+  const p = id ? state.payments.find(x => x.id === id) : null;
+  const c = document.getElementById('modalContent');
+  c.innerHTML = `<h2>${p ? 'Платёж' : 'Новый платёж'}</h2>
+    <div class="field"><label>Название</label><input id="title" value="${p?esc(p.title):''}" placeholder="Например: Директ"></div>
+    <div class="field"><label>Сумма</label><input type="number" id="amount" step="0.01" value="${p?num(p.amount):''}"></div>
+    <div class="field"><label>Дата</label><input type="date" id="date" value="${p?(p.date||todayStr()):todayStr()}"></div>
+    <div class="field"><label>Комментарий</label><input id="note" value="${p?esc(p.note||''):''}"></div>
+    <div class="field"><label><input type="checkbox" id="paid" ${p&&p.paid?'checked':''} style="width:auto;margin-right:8px;">Оплачено</label></div>
+    <button class="save-btn" id="ok">Сохранить</button>
+    ${p ? `<button class="del-btn" id="del">Удалить</button>` : ''}
+    <button class="cancel-btn" onclick="closeModal()">Отмена</button>`;
+  c.querySelector('#ok').onclick = () => {
+    const title = c.querySelector('#title').value.trim();
+    const amt = num(c.querySelector('#amount').value);
+    if (!title || !(amt > 0)) return;
+    const obj = {
+      title, amount: amt,
+      date: c.querySelector('#date').value,
+      note: c.querySelector('#note').value.trim(),
+      paid: c.querySelector('#paid').checked
+    };
+    if (p) Object.assign(p, obj);
+    else state.payments.push({ id: uid(), ...obj });
+    saveState(); closeModal(); render();
+  };
+  if (p) c.querySelector('#del').onclick = () => {
+    if (!confirm('Удалить платёж?')) return;
+    state.payments = state.payments.filter(x => x.id !== id);
+    saveState(); closeModal(); render();
+  };
+  openModal();
+}
+
+/* Заглушки остальных разделов */
 function renderLeads(app){ app.innerHTML='<div class="empty">Раздел «Проработка» будет на следующем шаге</div>'; }
 function renderOrders(app){ app.innerHTML='<div class="empty">Раздел «Заказы» будет на следующем шаге</div>'; }
 function renderWarehouse(app){ app.innerHTML='<div class="empty">Раздел «Склад» будет на следующем шаге</div>'; }
 function renderWorkers(app){ app.innerHTML='<div class="empty">Раздел «Монтажники» будет на следующем шаге</div>'; }
-function renderPayments(app){ app.innerHTML='<div class="empty">Раздел «Платежи» будет на следующем шаге</div>'; }
 function renderReports(app){ app.innerHTML='<div class="empty">Раздел «Отчёты» будет на следующем шаге</div>'; }
 function renderSettings(app){ app.innerHTML='<div class="empty">Раздел «База» будет на следующем шаге</div>'; }
 
