@@ -115,7 +115,6 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
 .toast { position:fixed; bottom:135px; left:50%; transform:translateX(-50%); background:#2563eb; color:#fff; padding:10px 16px; border-radius:10px; font-size:13px; z-index:100; opacity:0; transition:opacity .25s; pointer-events:none; }
 .toast.show { opacity:1; }
 
-/* PIN Lock */
 .pin-overlay { position:fixed; inset:0; background:#121212; z-index:200; display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
 .pin-overlay.open { display:flex; }
 .pin-title { font-size:18px; font-weight:600; margin-bottom:16px; }
@@ -123,8 +122,12 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
 .pin-btn { margin-top:16px; width:160px; padding:12px; background:#2563eb; color:#fff; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; }
 .pin-err { color:#ef4444; font-size:13px; margin-top:10px; min-height:18px; }
 
-.acc-row { display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+.acc-row { display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; }
 .acc-row.hidden-acc { opacity:.65; }
+.acc-right { display:flex; align-items:center; gap:8px; }
+.move-btns { display:flex; flex-direction:column; gap:4px; }
+.move-btn { width:28px; height:24px; padding:0; border-radius:6px; border:1px solid #444; background:#262626; color:#cbd5e1; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.move-btn:active { background:#374151; }
 .snap-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px; border-bottom:1px solid #262626; font-size:13px; }
 .snap-item:last-child { border-bottom:none; }
 .snap-meta { color:var(--muted); font-size:11px; }
@@ -305,7 +308,6 @@ function loadState() {
 }
 let state = loadState();
 
-/* ================= SNAPSHOTS (local auto-backup) ================= */
 function getSnapshots() {
   try {
     const raw = localStorage.getItem(SNAPSHOT_KEY);
@@ -589,11 +591,28 @@ function openActionMenu(id) {
   });
 }
 
-/* ================= ACCOUNTS ================= */
+/* ================= ACCOUNTS & REORDER ================= */
 let showHiddenAccounts = false;
+
+function moveAccount(accId, dir) {
+  const idx = state.accounts.findIndex(a => a.id === accId);
+  if (idx === -1) return;
+  const current = state.accounts[idx];
+  let targetIdx = idx + dir;
+  while (targetIdx >= 0 && targetIdx < state.accounts.length && state.accounts[targetIdx].hidden !== current.hidden) {
+    targetIdx += dir;
+  }
+  if (targetIdx < 0 || targetIdx >= state.accounts.length) return;
+  const tmp = state.accounts[idx];
+  state.accounts[idx] = state.accounts[targetIdx];
+  state.accounts[targetIdx] = tmp;
+  saveState();
+  render();
+}
+
 function renderAccounts(app) {
   document.getElementById('topTitle').textContent = 'Счета';
-  document.getElementById('topSub').textContent = 'Нажми на счёт для изменения';
+  document.getElementById('topSub').textContent = 'Нажми на счёт для изменения, ▲▼ для порядка';
   const active = state.accounts.filter(a => !a.hidden);
   const hidden = state.accounts.filter(a => a.hidden);
 
@@ -601,10 +620,17 @@ function renderAccounts(app) {
   active.forEach(a => {
     const bal = accountBalance(a.id);
     html += `<div class="card acc-row" data-acc-id="${a.id}">
-      <div><span class="badge" style="background:${a.color}"></span><b>${esc(a.name)}</b>
+      <div style="flex:1;min-width:0;">
+        <div><span class="badge" style="background:${a.color}"></span><b>${esc(a.name)}</b></div>
         ${a.initialBalance ? `<div class="muted" style="margin-left:16px;">нач. остаток: ${fmt(a.initialBalance)}</div>` : ''}
       </div>
-      <div class="mono" style="font-weight:700;color:${bal<0?'#ef4444':'#e5e7eb'}">${fmt(bal)}</div>
+      <div class="acc-right">
+        <div class="mono" style="font-weight:700;color:${bal<0?'#ef4444':'#e5e7eb'}">${fmt(bal)}</div>
+        <div class="move-btns">
+          <button class="move-btn" data-move="-1" data-id="${a.id}" title="Выше">▲</button>
+          <button class="move-btn" data-move="1" data-id="${a.id}" title="Ниже">▼</button>
+        </div>
+      </div>
     </div>`;
   });
 
@@ -614,8 +640,16 @@ function renderAccounts(app) {
       hidden.forEach(a => {
         const bal = accountBalance(a.id);
         html += `<div class="card acc-row hidden-acc" data-acc-id="${a.id}">
-          <div><span class="badge" style="background:${a.color}"></span><b>${esc(a.name)}</b> <span class="muted">(скрыт)</span></div>
-          <div class="mono" style="font-weight:700;">${fmt(bal)}</div>
+          <div style="flex:1;min-width:0;">
+            <div><span class="badge" style="background:${a.color}"></span><b>${esc(a.name)}</b> <span class="muted">(скрыт)</span></div>
+          </div>
+          <div class="acc-right">
+            <div class="mono" style="font-weight:700;">${fmt(bal)}</div>
+            <div class="move-btns">
+              <button class="move-btn" data-move="-1" data-id="${a.id}" title="Выше">▲</button>
+              <button class="move-btn" data-move="1" data-id="${a.id}" title="Ниже">▼</button>
+            </div>
+          </div>
         </div>`;
       });
     }
@@ -627,6 +661,10 @@ function renderAccounts(app) {
   const tgl = app.querySelector('#toggleHiddenBtn');
   if (tgl) tgl.onclick = () => { showHiddenAccounts = !showHiddenAccounts; render(); };
   app.querySelectorAll('.acc-row').forEach(el => el.onclick = () => openAccountModal(el.dataset.accId));
+  app.querySelectorAll('.move-btn').forEach(btn => btn.onclick = e => {
+    e.stopPropagation();
+    moveAccount(btn.dataset.id, Number(btn.dataset.move));
+  });
 }
 
 function openAccountModal(accId) {
@@ -870,12 +908,12 @@ function buildAccGroupReport(txs) {
     }
   });
   let html = `<div class="report-table">`;
-  Object.keys(byAcc).forEach(accId => {
-    const list = byAcc[accId];
+  state.accounts.forEach(a => {
+    if (!byAcc[a.id]) return;
+    const list = byAcc[a.id];
     if (!list.length) return;
     const accTotal = list.reduce((s,x) => s + x.amount, 0);
-    const acc = getAccount(accId);
-    html += `<div class="report-row group"><span>${esc(acc.name)}</span><span class="val">${fmtPlain(accTotal)}</span></div>`;
+    html += `<div class="report-row group"><span>${esc(a.name)}</span><span class="val">${fmtPlain(accTotal)}</span></div>`;
     ['income','invest','expense','debt','transfer'].forEach(g => {
       const sub = list.filter(x => x.group === g);
       if (!sub.length) return;
@@ -900,12 +938,12 @@ function buildAccCatReport(txs) {
     }
   });
   let html = `<div class="report-table">`;
-  Object.keys(byAcc).forEach(accId => {
-    const list = byAcc[accId];
+  state.accounts.forEach(a => {
+    if (!byAcc[a.id]) return;
+    const list = byAcc[a.id];
     if (!list.length) return;
     const accTotal = list.reduce((s,x) => s + x.amount, 0);
-    const acc = getAccount(accId);
-    html += `<div class="report-row group"><span>${esc(acc.name)}</span><span class="val">${fmtPlain(accTotal)}</span></div>`;
+    html += `<div class="report-row group"><span>${esc(a.name)}</span><span class="val">${fmtPlain(accTotal)}</span></div>`;
     ['income','invest','expense','debt','transfer'].forEach(g => {
       const sub = list.filter(x => x.group === g);
       if (!sub.length) return;
