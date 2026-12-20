@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>ИП Финансы</title>
+<link rel="manifest" id="manifestLink">
+<style>
+:root {
+  --bg:#0f172a; --card:#1e293b; --card2:#273449; --border:#334155;
+  --text:#f1f5f9; --muted:#94a3b8; --primary:#3b82f6;
+  --green:#22c55e; --red:#ef4444; --yellow:#eab308; --orange:#f97316;
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:40px; }
+.topbar { background:#111827; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:8px; position:sticky; top:0; z-index:20; border-bottom:1px solid var(--border); }
+.topbar h1 { margin:0; font-size:17px; font-weight:600; }
+.topbar .sub { font-size:12px; color:var(--muted); }
+.container { padding:10px; max-width:720px; margin:0 auto; }
+
+.hero { background:linear-gradient(135deg,#1e3a8a,#1e293b); border-radius:16px; padding:16px; margin-bottom:12px; cursor:pointer; border:1px solid #2b4a8b; }
+.hero-label { font-size:12px; color:#bfdbfe; }
+.hero-value { font-size:30px; font-weight:800; color:#86efac; margin:4px 0 10px; }
+.hero-hint { font-size:11px; color:#93c5fd; }
+.hero-row { display:flex; justify-content:space-between; gap:8px; font-size:13px; margin-top:8px; }
+.hero-row .lbl { color:#cbd5e1; }
+.hero-row .val { font-weight:700; }
+.hero-row .val.warn { color:#fde68a; }
+
+.tile-big { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:8px; cursor:pointer; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.tile-big:active { background:var(--card2); }
+.tile-big .left { display:flex; align-items:center; gap:10px; }
+.tile-big .num { width:28px; height:28px; border-radius:50%; background:#1d4ed8; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:13px; }
+.tile-big .lbl { font-size:12px; color:var(--muted); }
+.tile-big .val { font-size:18px; font-weight:700; }
+.tile-big .val.warn { color:#fde68a; }
+.tile-big .val.green { color:#86efac; }
+.tile-big .arrow { color:#94a3b8; font-size:18px; }
+
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+.stat-card { background:var(--card); border-radius:14px; padding:12px; }
+.stat-card .lbl { font-size:11px; color:var(--muted); }
+.stat-card .val { font-size:18px; font-weight:700; margin-top:4px; }
+.stat-card .sub { font-size:11px; color:var(--muted); margin-top:2px; }
+
+.section-title { font-size:13px; font-weight:700; color:#cbd5e1; margin:14px 0 8px; text-transform:uppercase; letter-spacing:.4px; }
+.menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.menu-tile { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; cursor:pointer; display:flex; flex-direction:column; gap:6px; }
+.menu-tile:active { background:var(--card2); }
+.menu-tile .ic { font-size:22px; }
+.menu-tile .name { font-size:14px; font-weight:600; }
+.menu-tile .desc { font-size:11px; color:var(--muted); }
+
+.card { background:var(--card); border-radius:14px; padding:12px; margin-bottom:8px; border:1px solid var(--border); }
+.muted { color:var(--muted); font-size:12px; }
+.mono { font-variant-numeric:tabular-nums; }
+.small-btn { padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card2); color:#fff; font-size:12px; cursor:pointer; }
+.save-btn { width:100%; padding:12px; background:#2563eb; color:#fff; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; margin-top:8px; }
+.cancel-btn { width:100%; padding:10px; background:none; border:none; color:var(--muted); font-size:14px; cursor:pointer; margin-top:4px; }
+.del-btn { width:100%; padding:10px; background:#7f1d1d; color:#fecaca; border:none; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; margin-top:6px; }
+.fab { position:fixed; bottom:20px; right:16px; width:54px; height:54px; border-radius:50%; background:#2563eb; color:#fff; border:none; font-size:28px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.5); z-index:25; cursor:pointer; }
+.empty { text-align:center; color:var(--muted); padding:26px 16px; font-size:14px; }
+.back-btn { padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card2); color:#fff; font-size:12px; cursor:pointer; }
+
+.modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:flex-end; z-index:50; }
+.modal.open { display:flex; }
+.modal-content { background:#1e293b; width:100%; border-radius:18px 18px 0 0; padding:16px; max-height:92vh; overflow-y:auto; border-top:1px solid #334155; }
+.modal-content h2 { margin:0 0 12px; font-size:17px; text-align:center; }
+.field { margin-bottom:10px; }
+.field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+.field input, .field select, .field textarea { width:100%; padding:10px; border:1px solid #475569; border-radius:8px; font-size:15px; background:#0f172a; color:#fff; font-family:inherit; }
+
+.subtabs { display:flex; gap:6px; overflow-x:auto; margin-bottom:10px; }
+.subtabs button { white-space:nowrap; padding:7px 12px; border-radius:20px; border:1px solid var(--border); background:var(--card); color:#cbd5e1; font-size:12px; cursor:pointer; }
+.subtabs button.active { background:#1d4ed8; color:#fff; border-color:#3b82f6; }
+
+.list-item { background:var(--card); border-radius:12px; padding:11px 12px; margin-bottom:7px; cursor:pointer; border:1px solid var(--border); border-left-width:4px; border-left-color:#3b82f6; }
+.list-top { display:flex; justify-content:space-between; gap:8px; }
+.list-title { font-weight:700; font-size:14px; }
+.list-date { font-size:11px; color:var(--muted); white-space:nowrap; }
+.list-mid { font-size:12px; color:#cbd5e1; margin-top:4px; }
+.list-bottom { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:6px; }
+.list-cat { font-size:12px; color:var(--muted); }
+.list-sum { font-weight:700; font-size:15px; white-space:nowrap; }
+
+.toast { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:#2563eb; color:#fff; padding:10px 16px; border-radius:10px; font-size:13px; z-index:100; opacity:0; transition:opacity .25s; pointer-events:none; }
+.toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button class="back-btn" id="backBtn" style="display:none;">← Назад</button>
+    <div>
+      <h1 id="topTitle">ИП Финансы</h1>
+      <div class="sub" id="topSub">Сводка</div>
+    </div>
+  </div>
+</div>
+
+<div class="container" id="app"></div>
+<button class="fab" id="fab" style="display:none;">+</button>
+
+<div class="modal" id="modal">
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function setupManifest(){
+  const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <rect width="100" height="100" rx="22" fill="#111827"/>
+    <text x="50" y="68" font-size="48" text-anchor="middle" fill="#86efac" font-family="Arial, sans-serif" font-weight="700">ИП</text>
+  </svg>`;
+  const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+  const manifest = {
+    name: 'ИП Финансы',
+    short_name: 'ИП',
+    start_url: './ip.html',
+    scope: './',
+    display: 'standalone',
+    background_color: '#0f172a',
+    theme_color: '#111827',
+    icons: [{ src: iconUrl, sizes: 'any', type: 'image/svg+xml', purpose: 'any' }]
+  };
+  try {
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    document.getElementById('manifestLink').href = URL.createObjectURL(blob);
+  } catch(e) {}
+})();
+
+const STORAGE_KEY = 'ip_app_v1';
+let currentView = 'home';
+
+function defaultData() {
+  return {
+    accounts: [
+      { id:'tink_ip', name:'Тинькоф ИП Назаров', balance:0 },
+      { id:'tochka', name:'ТОЧКА', balance:0 },
+      { id:'sber_ip', name:'Сбербизнес ИП', balance:0 },
+      { id:'cash', name:'Наличные ИП', balance:0 }
+    ],
+    accountOps: [],
+    leads: [],
+    orders: [],
+    warehouse: [],
+    workers: [{ id:'dima', name:'Дима' }],
+    workerOps: [],
+    payments: []
+  };
+}
+let state = loadState();
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return Object.assign(defaultData(), JSON.parse(raw));
+  } catch(e) {}
+  return defaultData();
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function fmt(n) {
+  const abs = Math.abs(n || 0);
+  const s = new Intl.NumberFormat('ru-RU', { minimumFractionDigits:0, maximumFractionDigits:2 }).format(abs);
+  return (n < 0 ? '-' : '') + s + ' ₽';
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function todayStr() { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function num(v) { const n = parseFloat(String(v).replace(',','.')); return isNaN(n) ? 0 : n; }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+function openModal(){ document.getElementById('modal').classList.add('open'); }
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+
+function totalAccounts() { return state.accounts.reduce((s,a) => s + (a.balance || 0), 0); }
+function upcomingPayments30() {
+  const now = new Date();
+  const in30 = new Date(); in30.setDate(now.getDate()+30);
+  return state.payments.filter(p => !p.paid && p.date && new Date(p.date + 'T00:00:00') <= in30)
+    .reduce((s,p) => s + num(p.amount), 0);
+}
+function warehouseValue() {
+  return state.warehouse.reduce((s,w) => s + ((w.qty || 0) - (w.reserve || 0)) * (w.price || 0), 0);
+}
+function leadsInWorkSum() {
+  return state.leads.filter(l => !l.refused && l.status !== 'done')
+    .reduce((s,l) => s + num(l.equipCost) + num(l.mountCost), 0);
+}
+function leadsCount() {
+  return state.leads.filter(l => !l.refused && l.status !== 'done').length;
+}
+function ordersProfitMonth() {
+  const now = new Date();
+  const ym = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  let rev = 0, cost = 0, count = 0;
+  state.orders.filter(o => (o.date||'').startsWith(ym)).forEach(o => { rev += num(o.total); cost += num(o.cost); count++; });
+  return { rev, profit: rev - cost, count };
+}
+
+function go(view) { currentView = view; render(); window.scrollTo(0,0); }
+document.getElementById('backBtn').onclick = () => go('home');
+
+function render() {
+  const backBtn = document.getElementById('backBtn');
+  const fab = document.getElementById('fab');
+  backBtn.style.display = currentView === 'home' ? 'none' : 'inline-block';
+  fab.style.display = (currentView === 'home' || currentView === 'reports' || currentView === 'settings' || currentView === 'payments') ? 'none' : 'flex';
+  const app = document.getElementById('app');
+  if (currentView === 'home') renderHome(app);
+  else if (currentView === 'accounts') renderAccounts(app);
+  else if (currentView === 'leads') renderLeads(app);
+  else if (currentView === 'orders') renderOrders(app);
+  else if (currentView === 'warehouse') renderWarehouse(app);
+  else if (currentView === 'workers') renderWorkers(app);
+  else if (currentView === 'payments') renderPayments(app);
+  else if (currentView === 'reports') renderReports(app);
+  else if (currentView === 'settings') renderSettings(app);
+  document.getElementById('topTitle').textContent =
+    currentView === 'home' ? 'ИП Финансы' :
+    currentView === 'accounts' ? 'Счета ИП' :
+    currentView === 'leads' ? 'Проработка' :
+    currentView === 'orders' ? 'Заказы' :
+    currentView === 'warehouse' ? 'Склад' :
+    currentView === 'workers' ? 'Монтажники' :
+    currentView === 'payments' ? 'Платежи' :
+    currentView === 'reports' ? 'Отчёты' : 'База';
+  document.getElementById('topSub').textContent = currentView === 'home' ? 'Сводка' : '';
+}
+
+function renderHome(app) {
+  const bal = totalAccounts();
+  const pay30 = upcomingPayments30();
+  const wh = warehouseValue();
+  const leadsSum = leadsInWorkSum();
+  const leadsCnt = leadsCount();
+  const om = ordersProfitMonth();
+  app.innerHTML = `
+    <div class="hero" data-go="accounts">
+      <div class="hero-label">1. Все счета ИП</div>
+      <div class="hero-value">${fmt(bal)}</div>
+      <div class="hero-hint">Нажми, чтобы увидеть все счета и наличные →</div>
+      <div class="hero-row">
+        <span class="lbl">2. Расходы в ближайшие 30 дней</span>
+        <span class="val warn">${fmt(pay30)}</span>
+      </div>
+    </div>
+    <div class="tile-big" data-go="warehouse">
+      <div class="left"><div class="num">3</div>
+      <div><div class="lbl">Остатки на складе в деньгах</div><div class="val green">${fmt(wh)}</div></div></div>
+      <div class="arrow">→</div>
+    </div>
+    <div class="tile-big" data-go="leads">
+      <div class="left"><div class="num">4</div>
+      <div><div class="lbl">Сделки в проработке</div><div class="val">${fmt(leadsSum)}</div></div></div>
+      <div class="arrow">→</div>
+    </div>
+    <div class="stat-grid" style="margin-top:10px;">
+      <div class="stat-card"><div class="lbl">Выручка за месяц</div><div class="val">${fmt(om.rev)}</div><div class="sub">${om.count} заказов</div></div>
+      <div class="stat-card"><div class="lbl">Прибыль за месяц</div><div class="val" style="color:${om.profit>=0?'#86efac':'#fca5a5'}">${fmt(om.profit)}</div><div class="sub">выручка − себестоимость</div></div>
+    </div>
+    <div class="section-title">Разделы</div>
+    <div class="menu-grid">
+      <div class="menu-tile" data-go="accounts"><span class="ic">💰</span><span class="name">Счета ИП</span><span class="desc">остатки и операции</span></div>
+      <div class="menu-tile" data-go="payments"><span class="ic">💸</span><span class="name">Платежи</span><span class="desc">ближайшие 30 дней</span></div>
+      <div class="menu-tile" data-go="leads"><span class="ic">📋</span><span class="name">Проработка</span><span class="desc">заявки и КП</span></div>
+      <div class="menu-tile" data-go="orders"><span class="ic">📦</span><span class="name">Заказы</span><span class="desc">продажи + монтаж</span></div>
+      <div class="menu-tile" data-go="warehouse"><span class="ic">🏭</span><span class="name">Склад</span><span class="desc">остатки и деньги</span></div>
+      <div class="menu-tile" data-go="workers"><span class="ic">👷</span><span class="name">Монтажники</span><span class="desc">кто сколько взял</span></div>
+      <div class="menu-tile" data-go="reports"><span class="ic">📊</span><span class="name">Отчёты</span><span class="desc">прибыль и долги</span></div>
+      <div class="menu-tile" data-go="settings"><span class="ic">⚙️</span><span class="name">База</span><span class="desc">экспорт / импорт</span></div>
+    </div>`;
+  app.querySelectorAll('[data-go]').forEach(el => el.onclick = () => go(el.dataset.go));
+}
+
+/* Заглушки разделов, чтобы не было белого экрана при клике */
+function renderAccounts(app){ app.innerHTML='<div class="empty">Раздел «Счета ИП» будет на следующем шаге</div>'; }
+function renderLeads(app){ app.innerHTML='<div class="empty">Раздел «Проработка» будет на следующем шаге</div>'; }
+function renderOrders(app){ app.innerHTML='<div class="empty">Раздел «Заказы» будет на следующем шаге</div>'; }
+function renderWarehouse(app){ app.innerHTML='<div class="empty">Раздел «Склад» будет на следующем шаге</div>'; }
+function renderWorkers(app){ app.innerHTML='<div class="empty">Раздел «Монтажники» будет на следующем шаге</div>'; }
+function renderPayments(app){ app.innerHTML='<div class="empty">Раздел «Платежи» будет на следующем шаге</div>'; }
+function renderReports(app){ app.innerHTML='<div class="empty">Раздел «Отчёты» будет на следующем шаге</div>'; }
+function renderSettings(app){ app.innerHTML='<div class="empty">Раздел «База» будет на следующем шаге</div>'; }
+
+render();
+</script>
+</body>
+</html>
