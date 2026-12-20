@@ -283,7 +283,7 @@ function renderHome(app) {
 function renderAccounts(app) {
   let html = `<button class="save-btn" id="addAccBtn">+ Добавить счёт</button>`;
   state.accounts.forEach(a => {
-    html += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+    html += `<div class="card" data-acc="${a.id}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
       <div><b>${esc(a.name)}</b></div>
       <div class="mono" style="font-weight:700;font-size:18px;color:${a.balance<0?'#fca5a5':'#86efac'}">${fmt(a.balance)}</div>
     </div>`;
@@ -300,26 +300,39 @@ function renderAccounts(app) {
     </div>`;
   });
   app.innerHTML = html;
-  app.querySelector('#addAccBtn').onclick = openAddAccount;
+  app.querySelector('#addAccBtn').onclick = () => openAccountModal(null);
+  app.querySelectorAll('[data-acc]').forEach(el => el.onclick = () => openAccountModal(el.dataset.acc));
   app.querySelectorAll('[data-op]').forEach(el => el.onclick = () => openOpModal(el.dataset.op));
   document.getElementById('fab').onclick = openAddOp;
 }
 
-function openAddAccount() {
+function openAccountModal(id) {
+  const a = id ? state.accounts.find(x => x.id === id) : null;
   const c = document.getElementById('modalContent');
-  c.innerHTML = `<h2>Новый счёт</h2>
-    <div class="field"><label>Название</label><input id="name" placeholder="Например: Тинькоф ИП"></div>
-    <div class="field"><label>Остаток, ₽</label><input type="number" id="bal" value="0"></div>
-    <button class="save-btn" id="ok">Добавить</button>
+  c.innerHTML = `<h2>${a ? 'Счёт: ' + esc(a.name) : 'Новый счёт'}</h2>
+    <div class="field"><label>Название</label><input id="name" value="${a?esc(a.name):''}" placeholder="Например: Тинькоф ИП"></div>
+    <div class="field"><label>Остаток, ₽</label><input type="number" id="bal" value="${a?num(a.balance):0}"></div>
+    <button class="save-btn" id="ok">${a ? 'Сохранить' : 'Добавить'}</button>
+    ${a ? `<button class="del-btn" id="del">Удалить счёт</button>` : ''}
     <button class="cancel-btn" onclick="closeModal()">Отмена</button>`;
   c.querySelector('#ok').onclick = () => {
     const name = c.querySelector('#name').value.trim();
     if (!name) return;
-    state.accounts.push({ id: uid(), name, balance: num(c.querySelector('#bal').value) });
+    const bal = num(c.querySelector('#bal').value);
+    if (a) { a.name = name; a.balance = bal; }
+    else state.accounts.push({ id: uid(), name, balance: bal });
+    saveState(); closeModal(); render();
+  };
+  if (a) c.querySelector('#del').onclick = () => {
+    const used = state.accountOps.some(op => op.accountId === a.id);
+    if (used) { alert('По счёту есть операции. Сначала удали операции.'); return; }
+    if (!confirm('Удалить счёт «' + a.name + '»?')) return;
+    state.accounts = state.accounts.filter(x => x.id !== a.id);
     saveState(); closeModal(); render();
   };
   openModal();
 }
+
 function openAddOp() {
   const c = document.getElementById('modalContent');
   c.innerHTML = `<h2>Операция по счёту</h2>
@@ -364,9 +377,9 @@ function openOpModal(id) {
 
 /* ================= ПЛАТЕЖИ ================= */
 function renderPayments(app) {
-  let html = `<div class="empty">Платежи: сайт, реклама, аренда, связь и др.</div>`;
+  let html = `<div class="muted" style="margin-bottom:8px;">Сайт, реклама, аренда, связь и др. Нажми «+» для нового платежа.</div>`;
   if (!state.payments.length) {
-    html += `<div class="empty">Платежей пока нет. Нажми «+».</div>`;
+    html += `<div class="empty">Платежей пока нет</div>`;
   } else {
     const sorted = [...state.payments].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     sorted.forEach(p => {
@@ -398,12 +411,7 @@ function openPaymentModal(id) {
     const title = c.querySelector('#title').value.trim();
     const amt = num(c.querySelector('#amount').value);
     if (!title || !(amt > 0)) return;
-    const obj = {
-      title, amount: amt,
-      date: c.querySelector('#date').value,
-      note: c.querySelector('#note').value.trim(),
-      paid: c.querySelector('#paid').checked
-    };
+    const obj = { title, amount: amt, date: c.querySelector('#date').value, note: c.querySelector('#note').value.trim(), paid: c.querySelector('#paid').checked };
     if (p) Object.assign(p, obj);
     else state.payments.push({ id: uid(), ...obj });
     saveState(); closeModal(); render();
