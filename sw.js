@@ -1,4 +1,4 @@
-const CACHE = 'fin-v2';
+const CACHE = 'fin-v3';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'])));
   self.skipWaiting();
