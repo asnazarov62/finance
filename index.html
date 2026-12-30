@@ -20,6 +20,10 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
 .top-actions { display:flex; gap:6px; align-items:center; }
 .container { padding:10px; max-width:700px; margin:0 auto; }
 
+.total-card { background:linear-gradient(135deg,#1e3a8a,#1e293b); border-radius:14px; padding:14px 16px; margin-bottom:10px; border:1px solid #2b4a8b; }
+.total-card .lbl { font-size:12px; color:#bfdbfe; }
+.total-card .val { font-size:26px; font-weight:800; color:#86efac; margin-top:4px; }
+
 .date-header { background:#334155; color:#e2e8f0; padding:6px 12px; font-size:13px; font-weight:500; border-radius:6px; margin:12px 0 6px; }
 .op-card { background:var(--card); border-radius:10px; padding:10px 12px; margin-bottom:6px; cursor:pointer; border-left:3px solid transparent; }
 .op-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -444,7 +448,7 @@ function bindFilterBar(app) {
 
 function renderOps(app) {
   document.getElementById('topTitle').textContent = 'Операции';
-  document.getElementById('topSub').textContent = 'Общий баланс: ' + fmt(totalActiveBalance());
+  document.getElementById('topSub').textContent = 'Все счета';
 
   const allSorted = [...state.transactions]
     .filter(matchesFilter)
@@ -569,11 +573,15 @@ function openActionMenu(id) {
     } else if (act === 'edit-transfer') {
       openEditTransferModal(id);
     } else if (act === 'copy') {
-      pushSnapshot('Перед копированием');
-      const copy = JSON.parse(JSON.stringify(t));
-      copy.id = uid(); copy.date = todayStr(); copy.time = nowTime();
-      state.transactions.push(copy);
-      saveState(); render(); toast('Операция скопирована на сегодня');
+      if (t.kind === 'transfer') {
+        openTransferModal({ fromId: t.accountId, toId: t.toAccountId, amount: t.amount, note: t.note || '' });
+      } else {
+        openAddTxModal(t.group, {
+          group: t.group, accountId: t.accountId, category: t.category,
+          amount: t.amount, note: t.note || '', sign: t.sign || (t.group==='income'?1:-1),
+          date: todayStr(), time: nowTime(), isCopy: true
+        });
+      }
     } else if (act === 'transfer') {
       openTransferModal({ fromId: t.accountId, amount: t.amount, note: t.note || '' });
     } else if (act === 'template') {
@@ -616,7 +624,7 @@ function renderAccounts(app) {
   const active = state.accounts.filter(a => !a.hidden);
   const hidden = state.accounts.filter(a => a.hidden);
 
-  let html = '';
+  let html = `<div class="total-card"><div class="lbl">Всего денег по счетам</div><div class="val">${fmt(totalActiveBalance())}</div></div>`;
   active.forEach(a => {
     const bal = accountBalance(a.id);
     html += `<div class="card acc-row" data-acc-id="${a.id}">
@@ -900,12 +908,8 @@ function buildAccGroupReport(txs) {
   const byAcc = {};
   state.accounts.forEach(a => { if ((!a.hidden || filter.accounts.includes(a.id)) && (!filter.accounts.length || filter.accounts.includes(a.id))) byAcc[a.id] = []; });
   txs.forEach(t => {
-    if (t.kind === 'transfer') {
-      if (byAcc[t.accountId]) byAcc[t.accountId].push({ group:'transfer', amount:-Math.abs(t.amount) });
-      if (byAcc[t.toAccountId]) byAcc[t.toAccountId].push({ group:'transfer', amount:Math.abs(t.amount) });
-    } else if (byAcc[t.accountId]) {
-      byAcc[t.accountId].push({ group:t.group, amount:txSignedAmount(t) });
-    }
+    if (t.kind === 'transfer') return;
+    if (byAcc[t.accountId]) byAcc[t.accountId].push({ group:t.group, amount:txSignedAmount(t) });
   });
   let html = `<div class="report-table">`;
   state.accounts.forEach(a => {
@@ -914,12 +918,11 @@ function buildAccGroupReport(txs) {
     if (!list.length) return;
     const accTotal = list.reduce((s,x) => s + x.amount, 0);
     html += `<div class="report-row group"><span>${esc(a.name)}</span><span class="val">${fmtPlain(accTotal)}</span></div>`;
-    ['income','invest','expense','debt','transfer'].forEach(g => {
+    ['income','invest','expense','debt'].forEach(g => {
       const sub = list.filter(x => x.group === g);
       if (!sub.length) return;
       const sum = sub.reduce((s,x) => s + x.amount, 0);
-      const label = g === 'transfer' ? '<>' : GROUP_LABELS[g];
-      html += `<div class="report-row subgroup"><span>${label}</span><span class="val">${fmtPlain(sum)}</span></div>`;
+      html += `<div class="report-row subgroup"><span>${GROUP_LABELS[g]}</span><span class="val">${fmtPlain(sum)}</span></div>`;
     });
   });
   html += `</div>`;
@@ -930,12 +933,8 @@ function buildAccCatReport(txs) {
   const byAcc = {};
   state.accounts.forEach(a => { if ((!a.hidden || filter.accounts.includes(a.id)) && (!filter.accounts.length || filter.accounts.includes(a.id))) byAcc[a.id] = []; });
   txs.forEach(t => {
-    if (t.kind === 'transfer') {
-      if (byAcc[t.accountId]) byAcc[t.accountId].push({ group:'transfer', category:'<>', amount:-Math.abs(t.amount) });
-      if (byAcc[t.toAccountId]) byAcc[t.toAccountId].push({ group:'transfer', category:'<>', amount:Math.abs(t.amount) });
-    } else if (byAcc[t.accountId]) {
-      byAcc[t.accountId].push({ group:t.group, category:t.category || 'Прочее', amount:txSignedAmount(t) });
-    }
+    if (t.kind === 'transfer') return;
+    if (byAcc[t.accountId]) byAcc[t.accountId].push({ group:t.group, category:t.category || 'Прочее', amount:txSignedAmount(t) });
   });
   let html = `<div class="report-table">`;
   state.accounts.forEach(a => {
@@ -944,10 +943,10 @@ function buildAccCatReport(txs) {
     if (!list.length) return;
     const accTotal = list.reduce((s,x) => s + x.amount, 0);
     html += `<div class="report-row group"><span>${esc(a.name)}</span><span class="val">${fmtPlain(accTotal)}</span></div>`;
-    ['income','invest','expense','debt','transfer'].forEach(g => {
+    ['income','invest','expense','debt'].forEach(g => {
       const sub = list.filter(x => x.group === g);
       if (!sub.length) return;
-      const groupLabel = g === 'income' ? 'Доходы' : g === 'expense' ? 'Расходы' : g === 'invest' ? 'Инвестиции' : g === 'debt' ? 'Долг' : '<>';
+      const groupLabel = g === 'income' ? 'Доходы' : g === 'expense' ? 'Расходы' : g === 'invest' ? 'Инвестиции' : 'Долг';
       const sum = sub.reduce((s,x) => s + x.amount, 0);
       html += `<div class="report-row subgroup"><span>${groupLabel}</span><span class="val">${fmtPlain(sum)}</span></div>`;
       const byCat = {};
@@ -990,21 +989,21 @@ function buildBalanceReport(from, to) {
   dates.forEach(dKey => {
     const rows = [];
     accs.forEach(a => {
-      let inc = 0, exp = 0;
+      let inc = 0, exp = 0, transferDelta = 0;
       state.transactions.forEach(t => {
         if (balanceMode === 'day' ? t.date !== dKey : !t.date.startsWith(dKey)) return;
         if (t.kind === 'transfer') {
-          if (t.accountId === a.id) exp += Math.abs(t.amount);
-          if (t.toAccountId === a.id) inc += Math.abs(t.amount);
+          if (t.accountId === a.id) transferDelta -= Math.abs(t.amount);
+          if (t.toAccountId === a.id) transferDelta += Math.abs(t.amount);
         } else if (t.accountId === a.id) {
           const s = txSignedAmount(t);
           if (s >= 0) inc += s; else exp += Math.abs(s);
         }
       });
-      if (inc || exp) {
+      if (inc || exp || transferDelta) {
         grandIncome += inc; grandExpense += exp;
         const start = opening[a.id];
-        const end = start + inc - exp;
+        const end = start + inc - exp + transferDelta;
         opening[a.id] = end;
         rows.push({ date:dKey, acc:a.name, start, inc, exp });
       }
@@ -1202,7 +1201,7 @@ function openAddTxModal(presetGroup, preset) {
   let selectedCat = (preset && preset.category) || '';
 
   c.innerHTML = `
-    <h2>Новая операция</h2>
+    <h2>${preset && preset.isCopy ? 'Копия операции' : 'Новая операция'}</h2>
     <div class="type-grid" id="typeGrid"></div>
     <div class="field" id="signField"></div>
     <div class="field"><label>Сумма</label><input type="number" id="amount" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="${preset && preset.amount ? preset.amount : ''}"></div>
@@ -1210,8 +1209,8 @@ function openAddTxModal(presetGroup, preset) {
     <div class="field"><label>Категория</label><div class="cat-list" id="catList"></div></div>
     <div class="field"><label>Комментарий</label><input id="note" placeholder="Например: зел сад 380 оптим" value="${preset && preset.note ? esc(preset.note) : ''}"></div>
     <div class="row" style="border:none;">
-      <div style="flex:1"><label class="muted">Дата</label><input type="date" id="date" value="${todayStr()}" style="width:100%;background:#262626;border:1px solid #444;color:#fff;padding:8px;border-radius:8px;"></div>
-      <div style="flex:1"><label class="muted">Время</label><input type="time" id="time" value="${nowTime()}" style="width:100%;background:#262626;border:1px solid #444;color:#fff;padding:8px;border-radius:8px;"></div>
+      <div style="flex:1"><label class="muted">Дата</label><input type="date" id="date" value="${preset && preset.date ? preset.date : todayStr()}" style="width:100%;background:#262626;border:1px solid #444;color:#fff;padding:8px;border-radius:8px;"></div>
+      <div style="flex:1"><label class="muted">Время</label><input type="time" id="time" value="${preset && preset.time ? preset.time : nowTime()}" style="width:100%;background:#262626;border:1px solid #444;color:#fff;padding:8px;border-radius:8px;"></div>
     </div>
     <button class="save-btn" id="ok">Сохранить</button>
     <button class="cancel-btn" onclick="closeModal()">Отмена</button>
@@ -1281,9 +1280,12 @@ function openTransferModal(preset) {
   c.querySelector('#fromSel').innerHTML = opts;
   c.querySelector('#toSel').innerHTML = opts;
   if (preset && preset.fromId) c.querySelector('#fromSel').value = preset.fromId;
-  const curFrom = c.querySelector('#fromSel').value;
-  const alt = accList.find(a => a.id !== curFrom);
-  if (alt) c.querySelector('#toSel').value = alt.id;
+  if (preset && preset.toId) c.querySelector('#toSel').value = preset.toId;
+  else {
+    const curFrom = c.querySelector('#fromSel').value;
+    const alt = accList.find(a => a.id !== curFrom);
+    if (alt) c.querySelector('#toSel').value = alt.id;
+  }
 
   c.querySelector('#ok').onclick = () => {
     const amount = parseFloat(c.querySelector('#amount').value);
@@ -1332,14 +1334,19 @@ function openEditTransferModal(id) {
 function openEditTxModalDirect(id) {
   const t = state.transactions.find(x => x.id === id); if (!t) return;
   const c = document.getElementById('modalContent');
+  let group = t.group;
+  let sign = t.sign || (group === 'income' ? 1 : (group === 'expense' ? -1 : 1));
+  let selectedCat = t.category || '';
+
   c.innerHTML = `
     <h2>Операция</h2>
     <div class="field"><label>Группа</label><select id="grp" style="width:100%;padding:10px;background:#262626;border:1px solid #444;color:#fff;border-radius:8px;">
-      ${['expense','income','invest','debt'].map(g => `<option value="${g}" ${g===t.group?'selected':''}>${GROUP_LABELS[g]}</option>`).join('')}
+      ${['expense','income','invest','debt'].map(g => `<option value="${g}" ${g===group?'selected':''}>${GROUP_LABELS[g]}</option>`).join('')}
     </select></div>
+    <div class="field" id="signFieldEdit"></div>
     <div class="field"><label>Сумма</label><input type="number" id="amount" value="${t.amount}" step="0.01"></div>
     <div class="field"><label>Счёт</label><select id="accSel">${state.accounts.map(a=>`<option value="${a.id}" ${a.id===t.accountId?'selected':''}>${esc(a.name)}${a.hidden?' (скрыт)':''}</option>`).join('')}</select></div>
-    <div class="field"><label>Категория</label><input id="catInp" value="${esc(t.category)}"></div>
+    <div class="field"><label>Категория</label><select id="catSel"></select></div>
     <div class="field"><label>Комментарий</label><input id="note" value="${esc(t.note||'')}"></div>
     <div class="row" style="border:none;">
       <div style="flex:1"><label class="muted">Дата</label><input type="date" id="date" value="${t.date}" style="width:100%;background:#262626;border:1px solid #444;color:#fff;padding:8px;border-radius:8px;"></div>
@@ -1348,14 +1355,43 @@ function openEditTxModalDirect(id) {
     <button class="save-btn" id="ok">Сохранить</button>
     <button class="cancel-btn" onclick="closeModal()">Отмена</button>
   `;
+
+  function refreshSignAndCat() {
+    const signField = c.querySelector('#signFieldEdit');
+    if (group === 'invest' || group === 'debt') {
+      signField.innerHTML = `<label>Знак операции</label>
+        <select id="signSel" style="width:100%;padding:10px;background:#262626;border:1px solid #444;color:#fff;border-radius:8px;">
+          <option value="1" ${sign>0?'selected':''}>Приход (+)</option>
+          <option value="-1" ${sign<0?'selected':''}>Расход (-)</option>
+        </select>`;
+      signField.querySelector('#signSel').onchange = e => sign = Number(e.target.value);
+    } else {
+      signField.innerHTML = '';
+    }
+    const cats = [...(state.categories[group] || [])];
+    if (selectedCat && !cats.includes(selectedCat)) cats.push(selectedCat);
+    c.querySelector('#catSel').innerHTML = cats.map(cat =>
+      `<option value="${esc(cat)}" ${cat===selectedCat?'selected':''}>${esc(cat)}</option>`).join('');
+  }
+
+  c.querySelector('#grp').onchange = e => {
+    group = e.target.value;
+    sign = group === 'income' ? 1 : (group === 'expense' ? -1 : 1);
+    const cats = state.categories[group] || [];
+    selectedCat = cats[0] || '';
+    refreshSignAndCat();
+  };
+  refreshSignAndCat();
+
   c.querySelector('#ok').onclick = () => {
     t.group = c.querySelector('#grp').value;
     t.amount = Math.abs(parseFloat(c.querySelector('#amount').value) || 0);
     t.accountId = c.querySelector('#accSel').value;
-    t.category = c.querySelector('#catInp').value.trim();
+    t.category = c.querySelector('#catSel').value;
     t.note = c.querySelector('#note').value.trim();
     t.date = c.querySelector('#date').value;
     t.time = c.querySelector('#time').value;
+    t.sign = t.group === 'income' ? 1 : (t.group === 'expense' ? -1 : sign);
     saveState(); closeModal(); render();
   };
   openModal();
